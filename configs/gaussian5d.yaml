@@ -1,0 +1,72 @@
+# 5-D benchmark with 2-D conditioning (slides "5D benchmark with 2D conditioning").
+output_dir: outputs/gaussian5d    # cache/ (global table), runs/, results/ (not tracked)
+
+problem:
+  name: gaussian5d
+  d_u: 5
+  d_y: 2
+  sigma0: 10.0                    # reference N(0, sigma0^2 I_5)
+  y_scale: 10.0                   # Y_i ~ N(0, 10^2) conditioned on [-20, 20]
+  y_lim: 20.0
+  # sigma_j(y) = sigma0 exp(-a_j - lam_j g(y)),  g(y) = 0.5 + 0.25 (tanh(y1 / g_scale) + tanh(y2 / g_scale))
+  a: [0.15, 1.15, 2.15, 3.15, 4.15]
+  lam: [4.0, 4.3, 4.6, 4.9, 5.2]
+  g_scale: 10.0
+
+checks:                           # reference values, compared in tests
+  sigma_at:
+    "(-20,-20)": [8.00960, 2.93071, 1.07235, 0.39237, 0.143568]
+    "(0,0)":     [1.16484, 0.368832, 0.116786, 0.0369786, 0.0117088]
+    "(20,20)":   [0.169404, 0.0464177, 0.0127188, 0.00348502, 0.00095492]
+  sigma_rtol: 1.0e-4
+
+schedules: [linear, global, local]
+
+global_schedule:                  # scripts/precompute_global_schedule.py
+  n_y: 64                         # Gauss-Legendre nodes per y-axis (64 x 64 product)
+  n_intervals: 6000               # composite intervals in x = log(1 - q)
+  n_gl: 8                         # GL nodes per interval
+  s_min: 1.0e-20                  # smallest 1 - q resolved explicitly
+  n_t: 8192                       # t-table intervals (cubic Hermite, exact derivatives)
+
+model:
+  depth: 3
+  arch: diag_linear               # structured model f(t, y, z) = diag(c_theta(t, y / 10)) z
+  y_input_scale: 0.1
+
+train:
+  steps: 4000
+  batch: 3000
+  lr: 3.0e-4
+  b1: 0.9
+  b2: 0.999
+  eps: 1.0e-8
+  weight_decay: 1.0e-4
+  t_eps: 0.002
+  seeds: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
+  chunk: 250
+  trace: {key: 20261111, n: 10000}
+
+sweeps:
+  capacity:
+    widths: [16, 32, 64, 128, 256]
+  sample_complexity:
+    width: 128
+    sizes: [512, 2048, 8192, 32768, 131072]
+    n_train_eval: 50000
+
+eval:
+  key: 20261110
+  n_heun: 200
+  grid_nodes: 7                   # E_Y KL: 7 x 7 Gauss-Legendre nodes, truncated-normal weights
+  grid_n: 4096                    # scrambled-Sobol reference draws per node
+  rep_n: 16384                    # Sobol draws per representative y
+  rep_y:                          # integrated together (fixes float32 rounding, see evaluation.py)
+    "(-20,-20)": [-20.0, -20.0]
+    "(0,0)": [0.0, 0.0]
+    "(20,20)": [20.0, 20.0]
+    "(20,-20)": [20.0, -20.0]
+    "(-10,-10)": [-10.0, -10.0]
+    "(10,10)": [10.0, 10.0]
+  plot_rep: ["(-20,-20)", "(0,0)", "(20,20)"]   # the conditionals shown in the paper
+  n_vel: 50000

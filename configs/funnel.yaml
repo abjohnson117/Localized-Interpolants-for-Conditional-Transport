@@ -1,0 +1,47 @@
+# 2-D funnel benchmark (slides "2D funnel benchmark").  Every setting of the experiment lives here.
+output_dir: outputs/funnel        # runs/, results/ (not tracked)
+
+problem:
+  name: funnel
+  sigma0: 10.0                    # reference N(0, sigma0^2); y ~ N(0, sigma0^2)
+  sigma_lo: 0.03                  # sigma(y) = exp(log lo + (log hi - log lo) sigmoid(y / ell))
+  sigma_hi: 10.0
+  ell: 6.0
+  y_clip: 30.0                    # y clipped to [-30, 30] during training
+  m_clip: [1.0e-9, 0.999]         # local schedule: M = (sigma / sigma0)^2 clipped
+  global_table: data/funnel_global_vp.npz   # the paper's Lipschitz-optimal global VP table
+
+schedules: [linear, global, local]
+
+model:
+  depth: 3                        # hidden GELU layers
+
+train:
+  steps: 4000
+  batch: 3000
+  lr: 3.0e-4                      # AdamW, no lr schedule
+  b1: 0.9
+  b2: 0.999
+  eps: 1.0e-8
+  weight_decay: 1.0e-4
+  t_eps: 0.002                    # t ~ U[t_eps, 1 - t_eps]
+  seeds: [3000, 3001, 3002, 3003, 3004, 3005, 3006, 3007, 3008, 3009]
+  chunk: 250                      # steps between velocity-error traces
+  trace: {key: 20261111, n: 10000}
+
+sweeps:
+  capacity:                       # fresh samples every step
+    widths: [16, 32, 64, 128, 256]
+  sample_complexity:              # fixed nested datasets of N pairs (pool of max(sizes) per seed)
+    width: 128
+    sizes: [512, 2048, 8192, 32768, 131072]
+    n_train_eval: 50000
+
+eval:
+  n_heun: 200
+  kl_grid: {lo: -22.0, hi: 22.0, n: 25}   # E_Y KL: 25-point grid, weights ~ N(0, sigma0^2) density
+  rep_y: [-15.0, -3.5, 10.0]
+  n_gen: 30000                    # generated samples per y
+  gen_key: 20261112
+  vel_key: 20261111
+  n_vel: 50000                    # held-out tuples for the relative velocity error

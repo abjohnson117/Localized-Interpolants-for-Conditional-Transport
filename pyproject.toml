@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "triangular-paths"
+version = "0.1.0"
+description = "Local interpolation schedules for conditional transport with triangular flows"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "jax", "equinox", "optax", "diffrax", "numpy", "scipy", "pandas", "matplotlib", "pyyaml",
+    # triangular_transport (the paper's MLP and flow trainer) is not on PyPI; see README
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
