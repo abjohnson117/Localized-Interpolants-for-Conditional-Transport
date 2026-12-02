@@ -1,8 +1,10 @@
-# Local Interpolation for Conditional Transport in Triangular Flows
+# Localized Conditional Transport in Triangular Flows
 
-Code for the experiments and figures of *Local Interpolation for Conditional Transport in Triangular Flows*.
+Code for the experiments and figures of [*Localized Conditional Transport in Triangular Flows*](https://openreview.net/forum?id=olIlkc8ZBo&noteId=olIlkc8ZBo).
 
-A triangular flow keeps the observation `y` fixed and transports only `u`. Its velocity is learned by flow matching on an interpolant `I_t = α_t u0 + β_t u1`. We compare three interpolation schedules on Gaussian-conditional benchmarks, where the exact velocity is available in closed form:
+Triangular transport serves as an effective mathematical base for generative modeling as it explains the structure of conditional sampling as the product of training over joint distribution samples `(y,u) ~ ν`. Using popular approaches like flow matching and stochastic interpolants, one may build dynamic triangular transport formulations (deemed a *triangular flow*) that sample from desired conditionals `ν(· \| y)`. Importantly, triangular approaches (in general) *amortize* the cost of sampling from arbitrarily many conditionals over just the training procedure: one trained model may be called to sample from `ν(· \| yi)` for many `i`. However, such an amortized model learns to average over many `y`, leading to a quick, yet generalized, conditional sampler.
+
+This repository houses experiments tackling the question as to whether such triangular/amortized models can be specified during their training. The basis of such experiments is built on the following observation: in building triangular flows, observations `y` are always kept fixed over an entire trajectory while the parameter/signal `u` is transported. The corresponding velocity induced by flow-matching-type approcahes is built using an interpolant `I_t = α_t u0 + β_t u1`. On two different Gaussian-conditional benchmarks, this code allows for the comparison of three different interpolation schedules (defined below), including schedules that are allowed to deviate from observation to observation `(α_t(y), β_t(y))`. Experiments are explained in the corresponding paper, whereas code structure and setup are given here.
 
 | schedule | definition |
 |---|---|
@@ -38,18 +40,6 @@ figures/          the figures, .png and .pdf
 outputs/          trained models and results (created by the scripts, not tracked)
 ```
 
-## Figures
-
-| slide | figure | produced by |
-|---|---|---|
-| Triangular flows through stochastic interpolants | `triangular_flow_banana` | `scripts/banana_flow_example.py` |
-| Conditional Gaussian setting: example schedules | `schedule_families` | `scripts/make_figures.py` |
-| 2D funnel benchmark | `funnel_illustration` | `scripts/make_figures.py` |
-| 2D funnel: parameter efficiency | `funnel_kl_vs_params`, `funnel_velocity_vs_params` | `funnel.yaml`, capacity sweep |
-| 2D funnel: sample efficiency | `funnel_kl_vs_N`, `funnel_velocity_vs_N` | `funnel.yaml`, sample-complexity sweep |
-| 5D benchmark: parameter efficiency | `g5d_kl_vs_params`, `g5d_velocity_vs_params` | `gaussian5d.yaml`, capacity sweep |
-| 5D benchmark: sample efficiency | `g5d_kl_vs_N`, `g5d_velocity_vs_N` | `gaussian5d.yaml`, sample-complexity sweep |
-
 ## Setup
 
 ```bash
@@ -77,22 +67,3 @@ python scripts/evaluate.py --config configs/funnel.yaml                         
 python scripts/analyze.py  --config configs/funnel.yaml                             # results/summary_*.csv
 python scripts/make_figures.py
 ```
-
-### Protocol
-
-- **Training:** AdamW (lr 3·10⁻⁴, weight decay 10⁻⁴), batch 3000, 4000 steps, `t ~ U[0.002, 0.998]`, 10 seeds.
-- **Pairing:** at fixed seed, all three schedules share the network initialisation, every minibatch, and the interpolation times.
-- **Sample-complexity datasets:** nested prefixes of one pool of 131 072 pairs per seed.
-- **Reported values:** every point is the geometric mean over seeds with a 95% t-interval.
-- **Evaluation randomness:** comes from keys never used in training.
-
-Details are in the config files and the module docstrings.
-
-### Reproducibility
-
-The consolidated code was checked against the original experiment code:
-- **Inputs:** it draws bit-identical training minibatches and datasets.
-- **Metrics:** it reproduces every per-model metric of the original trained models to ≤ 4·10⁻¹² relative error.
-- **5-D global table:** it recomputes the original table with the same SHA-256.
-
-Retraining on a GPU is not bit-reproducible from run to run, in this code or the original. Individual losses differ by about 10⁻³, so retrained results agree with the reported ones up to seed-level noise.
