@@ -12,6 +12,43 @@ This repository houses experiments tackling the question as to whether such tria
 | `global` | variance-preserving; minimises the y-averaged Lipschitz energy `E_Y ∫ ‖∇_u v_t^U‖²_F dt` |
 | `local`  | variance-preserving; minimises the same energy for each conditional `ν(· \| y)` separately (depends on `y`) |
 
+## Benchmarks and results
+
+Both benchmarks use a Gaussian reference `u0 ~ N(0, σ0²)` with `σ0 = 10` and Gaussian conditionals `ν(· | y)`, so the exact velocity and the KL are available in closed form. Each schedule is trained with 10 seeds. There are two sweeps: **model parameters** (MLP widths 16–256, a fresh batch every step) and **sample complexity** (width 128, fixed datasets of N = 512 … 131 072 pairs). Each 2×2 KL grid shows `E_Y[KL(ν(·|y) ‖ ν̂(·|y))]` (top left) and the KL at three representative `y`. The velocity panels show the relative L² error of the learned `v_t^U`. Lines are geometric means over seeds, and bands are 95% intervals.
+
+### 2-D funnel
+
+`y ~ N(0, 10²)` (clipped to `[−30, 30]`), `u | y ~ N(0, σ(y)²)`, with
+
+```
+σ(y) = exp( log σ_lo + (log σ_hi − log σ_lo) · sigmoid(y / ℓ) ),   σ_lo = 0.03,  σ_hi = 10,  ℓ = 6
+```
+
+As `y` goes from negative to positive, the conditional changes from a needle (σ ≈ 0.03) to the width of the reference (σ ≈ 10). The model is a 3-layer GELU MLP on `(t, y, u)`.
+
+| | model parameters | sample complexity |
+|---|---|---|
+| KL | ![](figures/funnel_kl_vs_params.png) | ![](figures/funnel_kl_vs_N.png) |
+| `v_t^U` error | ![](figures/funnel_velocity_vs_params.png) | ![](figures/funnel_velocity_vs_N.png) |
+
+### 7-D benchmark (5-D parameter, 2-D conditioning)
+
+`y = (y1, y2)` with each `y_i ~ N(0, 10²)` truncated to `[−20, 20]`, and `u | y ~ N(0, diag σ(y)²)` in `R⁵`, with
+
+```
+σ_j(y) = σ0 · exp(−a_j − λ_j g(y)),   g(y) = 1/2 + 1/4 ( tanh(y1/10) + tanh(y2/10) )
+a = (0.15, 1.15, 2.15, 3.15, 4.15),   λ = (4.0, 4.3, 4.6, 4.9, 5.2)
+```
+
+The five coordinates are anisotropic, and their scales range from σ ≈ 8 at `y = (−20, −20)` down to σ ≈ 10⁻³ at `y = (20, 20)`. The model is structured as `diag(c_θ(t, y)) z`, where `z = u/σ0` and `c_θ` is an MLP.
+
+| | model parameters | sample complexity |
+|---|---|---|
+| KL | ![](figures/g5d_kl_vs_params.png) | ![](figures/g5d_kl_vs_N.png) |
+| `v_t^U` error | ![](figures/g5d_velocity_vs_params.png) | ![](figures/g5d_velocity_vs_N.png) |
+
+**Takeaway.** The `local` schedule gives the lowest expected KL and the lowest velocity error across both sweeps on both benchmarks. On the funnel its expected KL is about 1–2 orders of magnitude below the other schedules, and on the 7-D benchmark about 2–3. The `linear` and `global` schedules plateau, while `local` keeps improving with more data and more parameters.
+
 ## Repository layout
 
 ```
